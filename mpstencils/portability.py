@@ -14,8 +14,6 @@ The field operator does the same operations in the same order as `diffusion.oper
 update: q + dt * (c * ((q[i+1] - q[i]) - (q[i] - q[i-1]) + (q[j+1] - q[j]) - (q[j] - q[j-1]))).
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import os
@@ -48,50 +46,49 @@ I = gtx.Dimension("I")  # noqa: E741 (the usual gt4py name for the first dimensi
 J = gtx.Dimension("J")
 
 
-# diffusion.face_divergence is this flux form. A gt4py field operator cannot call that NumPy
-# function, and gt4py 1.2 types each operator to one dtype, so the float64 and float32 copies stay.
-@gtx.field_operator
-def _step64(
-    q: gtx.Field[gtx.Dims[I, J], gtx.float64], c: gtx.float64, dt: gtx.float64
-) -> gtx.Field[gtx.Dims[I, J], gtx.float64]:
-    fe = q(J + 1) - q  # x: across the east face, as diffusion.operator
-    fw = q - q(J - 1)
-    fn = q(I + 1) - q  # y: across the north face
-    fs = q - q(I - 1)
-    return q + dt * (c * ((fe - fw) + (fn - fs)))
+# Annotations in this module are evaluated at definition time. gt4py 1.2 types each field operator
+# to one dtype and reads a factory parameter used only in an annotation from __annotations__.
+def _diffusion_step(scalar: Any):
+    """The case-2 update as one field operator, typed to `scalar`.
+
+    This is the flux form of diffusion.face_divergence. A field operator cannot call that NumPy
+    function, and one operator cannot serve both dtypes, so float64 and float32 are two operators
+    built here. The arithmetic is written once.
+    """
+
+    @gtx.field_operator
+    def step(
+        q: gtx.Field[gtx.Dims[I, J], scalar],
+        c: scalar,
+        dt: scalar,
+    ) -> gtx.Field[gtx.Dims[I, J], scalar]:
+        fe = q(J + 1) - q  # x: across the east face, as diffusion.operator
+        fw = q - q(J - 1)
+        fn = q(I + 1) - q  # y: across the north face
+        fs = q - q(I - 1)
+        return q + dt * (c * ((fe - fw) + (fn - fs)))  # type: ignore[no-any-return]
+
+    return step
 
 
-@gtx.field_operator
-def _step32(
-    q: gtx.Field[gtx.Dims[I, J], gtx.float32], c: gtx.float32, dt: gtx.float32
-) -> gtx.Field[gtx.Dims[I, J], gtx.float32]:
-    fe = q(J + 1) - q  # x: across the east face, as diffusion.operator
-    fw = q - q(J - 1)
-    fn = q(I + 1) - q  # y: across the north face
-    fs = q - q(I - 1)
-    return q + dt * (c * ((fe - fw) + (fn - fs)))
+def _diffusion_program(step: Any, scalar: Any):
+    """The program that runs `_diffusion_step` on the interior, inside the halo."""
+
+    @gtx.program
+    def program(
+        q: gtx.Field[gtx.Dims[I, J], scalar],
+        c: scalar,
+        dt: scalar,
+        out: gtx.Field[gtx.Dims[I, J], scalar],
+        n: gtx.int32,
+    ):
+        step(q, c, dt, out=out, domain={I: (1, n + 1), J: (1, n + 1)})
+
+    return program
 
 
-@gtx.program
-def _program64(
-    q: gtx.Field[gtx.Dims[I, J], gtx.float64],
-    c: gtx.float64,
-    dt: gtx.float64,
-    out: gtx.Field[gtx.Dims[I, J], gtx.float64],
-    n: gtx.int32,
-):
-    _step64(q, c, dt, out=out, domain={I: (1, n + 1), J: (1, n + 1)})
-
-
-@gtx.program
-def _program32(
-    q: gtx.Field[gtx.Dims[I, J], gtx.float32],
-    c: gtx.float32,
-    dt: gtx.float32,
-    out: gtx.Field[gtx.Dims[I, J], gtx.float32],
-    n: gtx.int32,
-):
-    _step32(q, c, dt, out=out, domain={I: (1, n + 1), J: (1, n + 1)})
+_program64 = _diffusion_program(_diffusion_step(gtx.float64), gtx.float64)
+_program32 = _diffusion_program(_diffusion_step(gtx.float32), gtx.float32)
 
 
 BACKENDS = {"embedded": None, "gtfn_cpu": gtx.gtfn_cpu, "dace_cpu": dace_runners.run_dace_cpu}
