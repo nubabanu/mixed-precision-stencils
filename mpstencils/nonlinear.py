@@ -47,11 +47,11 @@ def flux_config(path: Path | None = None) -> dict[str, Any]:
 
 def _patterns(n: int) -> np.ndarray:
     """Zero-mean patterns built from dyadic rationals, so the trajectory does not use libm."""
-    ix = np.arange(n, dtype=np.float64)
-    iy = ix[:, None]
-    h = (ix[None, :] - iy) / n
-    u = np.broadcast_to(((2.0 * ix - n) / n)[None, :], (n, n)).copy()
-    v = np.broadcast_to((2.0 * iy - n) / n, (n, n)).copy()
+    col_idx = np.arange(n, dtype=np.float64)
+    row_idx = col_idx[:, None]
+    h = (col_idx[None, :] - row_idx) / n
+    u = np.broadcast_to(((2.0 * col_idx - n) / n)[None, :], (n, n)).copy()
+    v = np.broadcast_to((2.0 * row_idx - n) / n, (n, n)).copy()
     return np.asarray(np.stack([field - field.mean() for field in (h, u, v)]))
 
 
