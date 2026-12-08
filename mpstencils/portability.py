@@ -21,6 +21,8 @@ import json
 import os
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +48,8 @@ I = gtx.Dimension("I")  # noqa: E741 (the usual gt4py name for the first dimensi
 J = gtx.Dimension("J")
 
 
+# diffusion.face_divergence is this flux form. A gt4py field operator cannot call that NumPy
+# function, and gt4py 1.2 types each operator to one dtype, so the float64 and float32 copies stay.
 @gtx.field_operator
 def _step64(
     q: gtx.Field[gtx.Dims[I, J], gtx.float64], c: gtx.float64, dt: gtx.float64
@@ -93,18 +97,29 @@ def _program32(
 BACKENDS = {"embedded": None, "gtfn_cpu": gtx.gtfn_cpu, "dace_cpu": dace_runners.run_dace_cpu}
 
 
-def use_forward_slashes_for_cmake() -> None:
+@contextmanager
+def use_forward_slashes_for_cmake() -> Iterator[None]:
     """gt4py 1.2.6 writes three paths into the CMakeLists.txt it generates: the GridTools and nanobind CMake
     directories and the Python interpreter. On Windows these contain backslashes, which CMake reads as
     escapes ("Invalid character escape", for the backslash before "Users"). Handing gt4py the same paths
     with forward slashes, which CMake and Windows both accept, avoids it. Nothing else about the build
-    changes."""
+    changes. The process-wide replacements are put back when the block exits."""
     if sys.platform != "win32":
+        yield
         return
-    gt_dir, nb_dir = gridtools_cpp.get_cmake_dir(), nanobind.cmake_dir()
-    gridtools_cpp.get_cmake_dir = lambda: Path(gt_dir).as_posix()
-    nanobind.cmake_dir = lambda: Path(nb_dir).as_posix()
-    sys.executable = Path(sys.executable).as_posix()
+    original_gridtools = gridtools_cpp.get_cmake_dir
+    original_nanobind = nanobind.cmake_dir
+    original_executable = sys.executable
+    gt_dir, nb_dir = original_gridtools(), original_nanobind()
+    try:
+        gridtools_cpp.get_cmake_dir = lambda: Path(gt_dir).as_posix()
+        nanobind.cmake_dir = lambda: Path(nb_dir).as_posix()
+        sys.executable = Path(original_executable).as_posix()
+        yield
+    finally:
+        gridtools_cpp.get_cmake_dir = original_gridtools
+        nanobind.cmake_dir = original_nanobind
+        sys.executable = original_executable
 
 
 # What was tried on the Windows machine of the results, and what happened (written by hand, from the logs).
@@ -184,8 +199,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     cfg = {"n": args.n, "r": 0.1, "cases": args.cases, "modes": 6, "kmax": 3, "amplitude_k": 0.01,
            "background_k": 288.0, "seed": 1, "steps": args.steps}  # fmt: skip
-    use_forward_slashes_for_cmake()
-    runs = [compare(b, dt, cfg) for b in args.backend or ["embedded"] for dt in (F64, F32)]
+    with use_forward_slashes_for_cmake():
+        runs = [compare(b, dt, cfg) for b in args.backend or ["embedded"] for dt in (F64, F32)]
     for r in runs:
         print(r)
     out = {

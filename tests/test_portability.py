@@ -34,7 +34,7 @@ def test_embedded_backend_matches_numpy_bit_for_bit(dtype: np.dtype[Any]) -> Non
 @pytest.mark.skipif(os.environ.get("MPS_GT4PY_COMPILED") != "1", reason="compiled gt4py backend not requested")
 @pytest.mark.parametrize("dtype", [F64, F32])
 def test_compiled_backend_matches_numpy_to_rounding(dtype: np.dtype[Any]) -> None:
-    portability.use_forward_slashes_for_cmake()
-    r = portability.compare("gtfn_cpu", dtype, CFG)
+    with portability.use_forward_slashes_for_cmake():
+        r = portability.compare("gtfn_cpu", dtype, CFG)
     assert r["max_change_from_start_k"] > 1e-4
     assert r["max_diff_spacings"] <= 2.0, r  # a C++ compiler may contract a multiply-add

@@ -14,7 +14,7 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF"]
+select = ["E", "F", "W", "I", "B", "BLE", "ARG", "UP", "SIM", "C90", "PL", "RUF"]
 ignore = [
     "PLC0415",
     "PLR0912",
@@ -60,7 +60,7 @@ disable_error_code = ["valid-type", "misc", "untyped-decorator", "no-untyped-def
 
 [tool.vulture]
 paths = ["mpstencils", "scripts", "tests"]
-min_confidence = 80
+min_confidence = 60
 
 [tool.importlinter]
 root_packages = ["mpstencils"]
@@ -73,7 +73,7 @@ layers = [
     "run",
     "verify | portability",
     "advection | diffusion | shallow_water | nonlinear | stats",
-    "reference",
+    "reference | modes",
     "engine",
 ]
 

@@ -37,8 +37,8 @@ def _diffusion_factory(dx: float) -> Any:
     return lambda dtype: diffusion.operator(dtype, 1.0, dx)
 
 
-def _sw_factory(dx: float) -> Any:
-    return lambda dtype: shallow_water.operator(dtype, 1000.0, 1e-4, dx)
+def _sw_factory(dx: float, depth: float, coriolis: float) -> Any:
+    return lambda dtype: shallow_water.operator(dtype, depth, coriolis, dx)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,11 +111,12 @@ def shallow_water_convergence(grids: Sequence[int] = (16, 32, 64, 128), t_end: f
             "cases": 1, "modes": 4, "kmax": 2, "eta_rms_m": 1.0, "seed": 11,
         }  # fmt: skip
         s = shallow_water.setup(cfg)
+        depth, coriolis, length = cfg["depth_m"], cfg["coriolis"], cfg["length_m"]
         step_dx = float(s["dx"])
         steps = int(np.ceil(t_end / s["dt"]))
         dt = t_end / steps
         run = integrate(
-            _sw_factory(step_dx),
+            _sw_factory(step_dx, depth, coriolis),
             "rk4",
             s["background"],
             s["perturbation"],
@@ -124,9 +125,9 @@ def shallow_water_convergence(grids: Sequence[int] = (16, 32, 64, 128), t_end: f
             VARIANTS["f64"],
             [steps],
         )
-        exact = shallow_water.pde_exact(s["perturbation"], t_end, 1000.0, 1e-4, 2.0e6)
-        err = shallow_water.energy(run.states[steps] - s["background"] - exact, 1000.0)
-        e0 = shallow_water.energy(s["perturbation"], 1000.0)
+        exact = shallow_water.pde_exact(s["perturbation"], t_end, depth, coriolis, length)
+        err = shallow_water.energy(run.states[steps] - s["background"] - exact, depth)
+        e0 = shallow_water.energy(s["perturbation"], depth)
         errors.append(float(np.sqrt(err / e0)[0]))
     return {"grids": list(grids), "t_end_s": t_end, "energy_norm_error": errors, "order": orders(errors), "theory": 2}
 
@@ -158,9 +159,10 @@ def conservation() -> dict[str, float]:
     w = {"n": 64, "length_m": 2.0e6, "depth_m": 1000.0, "coriolis": 1e-4, "courant": 0.4, "cases": 8,
          "modes": 6, "kmax": 3, "eta_rms_m": 0.1, "seed": 5}  # fmt: skip
     s = shallow_water.setup(w)
-    op = shallow_water.operator(F64, 1000.0, 1e-4, s["dx"])
+    coriolis = w["coriolis"]
+    op = shallow_water.operator(F64, w["depth_m"], coriolis, s["dx"])
     run = integrate(
-        lambda dtype: shallow_water.operator(dtype, 1000.0, 1e-4, s["dx"]),
+        lambda dtype: shallow_water.operator(dtype, w["depth_m"], coriolis, s["dx"]),
         "rk4", s["background"], s["perturbation"], s["dt"], 2000, VARIANTS["f64"], [0, 2000],
     )  # fmt: skip
     depth = [run.states[n][0].mean(axis=(-2, -1)) for n in (0, 2000)]
@@ -172,8 +174,9 @@ def conservation() -> dict[str, float]:
         [[[1]]],
     ]
     lp = op(p)
-    work = (9.81 * p[0] * lp[0] + 1000.0 * (p[1] * lp[1] + p[2] * lp[2])).sum(axis=(-2, -1))
-    scale = (np.abs(9.81 * p[0] * lp[0]) + 1000.0 * (np.abs(p[1] * lp[1]) + np.abs(p[2] * lp[2]))).sum(axis=(-2, -1))
+    g, h = shallow_water.G, w["depth_m"]
+    work = (g * p[0] * lp[0] + h * (p[1] * lp[1] + p[2] * lp[2])).sum(axis=(-2, -1))
+    scale = (np.abs(g * p[0] * lp[0]) + h * (np.abs(p[1] * lp[1]) + np.abs(p[2] * lp[2]))).sum(axis=(-2, -1))
     out["shallow_water_operator_work_relative"] = float(np.max(np.abs(work) / scale))
     return out
 

@@ -23,6 +23,7 @@ import numpy as np
 from scipy.linalg import expm
 
 from .engine import F64, VARIANTS, Operator, integrate
+from .modes import redraw_zero_wavenumbers
 from .reference import discrete_exact
 
 G = 9.81
@@ -78,11 +79,7 @@ def setup(cfg: dict[str, Any]) -> dict[str, Any]:
     dt = cfg["courant"] * dx / c
     rng = np.random.default_rng(cfg["seed"])
     cases, modes, kmax = cfg["cases"], cfg["modes"], cfg["kmax"]
-    k = rng.integers(-kmax, kmax + 1, size=(cases, modes, 2))
-    zero = (k == 0).all(axis=-1)
-    while zero.any():
-        k[zero] = rng.integers(-kmax, kmax + 1, size=(int(zero.sum()), 2))
-        zero = (k == 0).all(axis=-1)
+    k = redraw_zero_wavenumbers(rng, rng.integers(-kmax, kmax + 1, size=(cases, modes, 2)), kmax)
     amp = rng.normal(size=(cases, modes))
     phase = rng.uniform(0, 2 * np.pi, size=(cases, modes))
     x = (np.arange(n) + 0.5) * dx

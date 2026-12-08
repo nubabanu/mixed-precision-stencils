@@ -21,16 +21,36 @@ from typing import Any
 import numpy as np
 
 from .engine import F32, F64, VARIANTS, Operator, integrate
+from .modes import redraw_zero_wavenumbers
 from .reference import discrete_exact
+
+
+def face_divergence(q: np.ndarray) -> np.ndarray:
+    """Five-point Laplacian as the divergence of the east and north face differences.
+
+    Neighbouring values within a factor of two subtract exactly, so a small signal on a
+    large background survives until it is added back onto the stored state.
+    """
+    fx = np.roll(q, -1, axis=-1) - q  # difference across the east face of each cell
+    fy = np.roll(q, -1, axis=-2) - q  # ... and across the north face
+    return np.asarray((fx - np.roll(fx, 1, axis=-1)) + (fy - np.roll(fy, 1, axis=-2)))
+
+
+def five_point_weights(r: Any) -> tuple[Any, Any]:
+    """Center and neighbor weights of ``q + r * face_divergence(q)``, in the dtype of ``r``.
+
+    In exact arithmetic that update is ``(1 - 4 r) q + r (east + west + north + south)``.
+    The arithmetic stays in ``r``'s dtype: ``type(r)(1) - type(r)(4) * r``.
+    """
+    scalar = type(r)
+    return scalar(1) - scalar(4) * r, r
 
 
 def operator(dtype: np.dtype[Any], nu: float, dx: float) -> Operator:
     c = dtype.type(nu / dx**2)
 
     def op(q: np.ndarray) -> np.ndarray:
-        fx = np.roll(q, -1, axis=-1) - q  # difference across the east face of each cell
-        fy = np.roll(q, -1, axis=-2) - q  # ... and across the north face
-        return np.asarray(c * ((fx - np.roll(fx, 1, axis=-1)) + (fy - np.roll(fy, 1, axis=-2))))
+        return np.asarray(c * face_divergence(q))
 
     return op
 
@@ -39,11 +59,7 @@ def random_modes(
     rng: np.random.Generator, cases: int, modes: int, kmax: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Integer wavenumbers 1 <= max(|kx|, |ky|) <= kmax, random phases."""
-    k = rng.integers(-kmax, kmax + 1, size=(cases, modes, 2))
-    zero = (k == 0).all(axis=-1)
-    while zero.any():  # no constant mode: the background is the mean
-        k[zero] = rng.integers(-kmax, kmax + 1, size=(int(zero.sum()), 2))
-        zero = (k == 0).all(axis=-1)
+    k = redraw_zero_wavenumbers(rng, rng.integers(-kmax, kmax + 1, size=(cases, modes, 2)), kmax)
     amp = rng.normal(size=(cases, modes))
     phase = rng.uniform(0, 2 * np.pi, size=(cases, modes))
     return k, amp, phase
@@ -156,11 +172,7 @@ def flux_step(q: np.ndarray, r: float) -> np.ndarray:
     Neighbouring values within a factor of two subtract exactly in floating point, so a small
     signal on a large background survives until it is added back onto the stored state.
     """
-    rr = q.dtype.type(r)
-    fx = np.roll(q, -1, axis=-1) - q
-    fy = np.roll(q, -1, axis=-2) - q
-    div = (fx - np.roll(fx, 1, axis=-1)) + (fy - np.roll(fy, 1, axis=-2))
-    return np.asarray(q + rr * div)
+    return np.asarray(q + q.dtype.type(r) * face_divergence(q))
 
 
 def weighted_sum_step(q: np.ndarray, r: float) -> np.ndarray:
@@ -169,10 +181,9 @@ def weighted_sum_step(q: np.ndarray, r: float) -> np.ndarray:
     In exact arithmetic this is ``flux_step``. In float32 each product is a large temperature,
     so the small difference is rounded before the terms are added.
     """
-    dt = q.dtype.type
-    rr = dt(r)
+    center, neighbor = five_point_weights(q.dtype.type(r))
     east = np.roll(q, -1, axis=-1)
     west = np.roll(q, 1, axis=-1)
     north = np.roll(q, -1, axis=-2)
     south = np.roll(q, 1, axis=-2)
-    return np.asarray((dt(1) - dt(4) * rr) * q + rr * (east + west + north + south))
+    return np.asarray(center * q + neighbor * (east + west + north + south))
