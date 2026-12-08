@@ -148,3 +148,31 @@ def first_step_increments(cfg: dict[str, Any]) -> dict[str, Any]:
         "share_below_half_spacing": below.tolist(),
         "median_abs_increment_k": np.median(np.abs(dq), axis=(0, -2, -1)).tolist(),
     }
+
+
+def flux_step(q: np.ndarray, r: float) -> np.ndarray:
+    """One forward-Euler step written as face differences, the same order as ``operator``.
+
+    Neighbouring values within a factor of two subtract exactly in floating point, so a small
+    signal on a large background survives until it is added back onto the stored state.
+    """
+    rr = q.dtype.type(r)
+    fx = np.roll(q, -1, axis=-1) - q
+    fy = np.roll(q, -1, axis=-2) - q
+    div = (fx - np.roll(fx, 1, axis=-1)) + (fy - np.roll(fy, 1, axis=-2))
+    return np.asarray(q + rr * div)
+
+
+def weighted_sum_step(q: np.ndarray, r: float) -> np.ndarray:
+    """The same stencil as a weighted sum of the five temperatures.
+
+    In exact arithmetic this is ``flux_step``. In float32 each product is a large temperature,
+    so the small difference is rounded before the terms are added.
+    """
+    dt = q.dtype.type
+    rr = dt(r)
+    east = np.roll(q, -1, axis=-1)
+    west = np.roll(q, 1, axis=-1)
+    north = np.roll(q, -1, axis=-2)
+    south = np.roll(q, 1, axis=-2)
+    return np.asarray((dt(1) - dt(4) * rr) * q + rr * (east + west + north + south))

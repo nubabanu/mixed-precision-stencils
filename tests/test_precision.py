@@ -11,6 +11,44 @@ from mpstencils import diffusion
 from mpstencils.engine import F32, F64, VARIANTS, Run, integrate
 
 
+def _rms(a: np.ndarray) -> float:
+    return float(np.sqrt(np.mean(a**2)))
+
+
+def test_numpy_multiply_add_is_not_fused() -> None:
+    """NumPy multiply-add matches two roundings, not one fused rounding of the exact product-sum."""
+    a = np.float32(288.0)
+    b = np.float32(0.1)
+    c = np.float32(-28.8)
+    separate = np.float32(a * b) + c
+    fused = np.float32(np.float64(a) * np.float64(b) + np.float64(c))
+    assert separate != fused
+    assert a * b + c == separate
+
+
+def test_weighted_sum_of_five_values_loses_more_than_face_differences() -> None:
+    """Face differences of neighbouring float32 values are exact. A weighted sum of the five values is not."""
+    rng = np.random.default_rng(0)
+    n = 16
+    r = 0.1
+    perturbation = rng.normal(size=(n, n))
+    perturbation *= 0.01 / np.sqrt(np.mean(perturbation**2))
+    field = (288.0 + perturbation).astype(np.float32)
+    neighbours = np.roll(field, -1, axis=-1)
+    face = neighbours - field
+    exact_face = neighbours.astype(np.float64) - field.astype(np.float64)
+    np.testing.assert_array_equal(face.astype(np.float64), exact_face)
+
+    stored = field.astype(np.float64)
+    reference = diffusion.flux_step(stored, r)
+    flux = diffusion.flux_step(field, np.float32(r)).astype(np.float64)
+    weighted = diffusion.weighted_sum_step(field, np.float32(r)).astype(np.float64)
+    np.testing.assert_allclose(diffusion.flux_step(stored, r), diffusion.weighted_sum_step(stored, r))
+    op = diffusion.operator(np.dtype(np.float64), 1.0, 1.0)
+    np.testing.assert_allclose(diffusion.flux_step(stored, r), stored + r * op(stored))
+    assert _rms(weighted - reference) > _rms(flux - reference)
+
+
 def test_float32_spacing_at_288_is_two_to_the_minus_15() -> None:
     assert np.spacing(np.float32(288.0)) == np.float32(2.0**-15)  # 3.05e-5 K
     assert np.float32(288.0) + np.float32(1.5e-5) == np.float32(288.0)  # below half the spacing: lost

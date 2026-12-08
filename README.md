@@ -254,7 +254,10 @@ Cartesian grid, not a measurement of ICON or any other model.
 - **The order of operations is as written.** NumPy evaluates each expression as written, with no fused
   multiply-add and no reordering. A compiled model may round differently. The diffusion stencil computes
   face differences first, which float32 does exactly for neighbouring values, so its losses come from the
-  addition to the state; a stencil written as a weighted sum of the five values would lose more.
+  addition to the state; a stencil written as a weighted sum of the five values loses more on the
+  same float32 field (`tests/test_precision.py`). That test also checks that a NumPy multiply-add
+  rounds like two operations, not like one fused rounding. The cases stay linear: a nonlinear flux
+  still has no discrete exact solution here.
 - **Kahan compensation covers the final update only**, not the Runge-Kutta stages.
 - **`f32-state-f64-step` was worse than all-float32 for the bump on 288 K**, in every case. That is
   measured; the cause was not isolated.
