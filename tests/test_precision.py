@@ -41,8 +41,8 @@ def test_weighted_sum_of_five_values_loses_more_than_face_differences() -> None:
 
     stored = field.astype(np.float64)
     reference = diffusion.flux_step(stored, r)
-    flux = diffusion.flux_step(field, np.float32(r)).astype(np.float64)
-    weighted = diffusion.weighted_sum_step(field, np.float32(r)).astype(np.float64)
+    flux = diffusion.flux_step(field, r).astype(np.float64)
+    weighted = diffusion.weighted_sum_step(field, r).astype(np.float64)
     np.testing.assert_allclose(diffusion.flux_step(stored, r), diffusion.weighted_sum_step(stored, r))
     op = diffusion.operator(np.dtype(np.float64), 1.0, 1.0)
     np.testing.assert_allclose(diffusion.flux_step(stored, r), stored + r * op(stored))
