@@ -21,9 +21,9 @@ With `pip install -r requirements-gt4py.txt`, `MPS_GT4PY_COMPILED=1 pytest -q te
 
 ## Layout
 
-- `mpstencils/`: `engine.py`, the precision variants and the time loop; the three cases `advection.py`, `diffusion.py` and `shallow_water.py`; `reference.py`, the exact answers; `portability.py`, the gt4py version; `run.py`, the command line.
-- `configs/`: `full.json`, the published run, and `smoke.json`.
-- `results/`: one file per case, the per-case values in `results/cases/`.
+- `mpstencils/`: `engine.py`, the precision variants and the time loop; the three cases `advection.py`, `diffusion.py` and `shallow_water.py`; `nonlinear.py`, the product-flux check; `reference.py`, the exact answers; `portability.py`, the gt4py version; `run.py`, the command line.
+- `configs/`: `full.json`, the published linear run and the product-flux grid, and `smoke.json`.
+- `results/`: one file per case, the per-case values in `results/cases/`, and `nonlinear_flux.json`.
 - `scripts/`: `make_tables.py` writes the README tables, `recount.py` checks every README number, `msvc.bat` runs a command with the Visual Studio compiler that gt4py needs on Windows.
 - `tests/`: the tests.
 

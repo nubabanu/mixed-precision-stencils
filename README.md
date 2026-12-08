@@ -245,10 +245,13 @@ Cartesian grid, not a measurement of ICON or any other model.
 
 ## Limits
 
-- **Linear cases only.** All three operators are linear with constant coefficients and map a constant
-  state to zero. That makes the perturbation form exact and the Fourier reference possible. A nonlinear
-  flux such as h u, or a variable wind, needs the reference state handled inside the flux; that is not
-  tested here.
+- **Linear cases, and one nonlinear product flux.** The three operators behind the tables are linear
+  with constant coefficients and map a constant state to zero. That makes their perturbation form exact
+  and the Fourier reference possible. A nonlinear product flux such as h u needs the reference state
+  inside the flux. That flux is checked on an 8 x 8 doubly periodic grid against a manufactured discrete
+  trajectory (`mpstencils/nonlinear.py`, `results/nonlinear_flux.json`). The perturbation form and the
+  other storage choices are compared with that trajectory. A variable wind is outside this check.
+  The linear FinQA-style claim in the answer at the top is unchanged.
 - **One grid type.** Doubly periodic, uniform, Cartesian, two-dimensional; no vertical, no physics, no
   halo exchange between processes. ICON uses an icosahedral triangular C grid.
 - **The order of operations is as written.** NumPy evaluates each expression as written, with no fused
@@ -256,8 +259,8 @@ Cartesian grid, not a measurement of ICON or any other model.
   face differences first, which float32 does exactly for neighbouring values, so its losses come from the
   addition to the state; a stencil written as a weighted sum of the five values loses more on the
   same float32 field (`tests/test_precision.py`). That test also checks that a NumPy multiply-add
-  rounds like two operations, not like one fused rounding. The cases stay linear: a nonlinear flux
-  still has no discrete exact solution here.
+  rounds like two operations, not like one fused rounding. The three linear cases are unchanged. The
+  product flux on the 8 x 8 grid is checked against its manufactured discrete trajectory.
 - **Kahan compensation covers the final update only**, not the Runge-Kutta stages.
 - **`f32-state-f64-step` was worse than all-float32 for the bump on 288 K**, in every case. That is
   measured; the cause was not isolated.

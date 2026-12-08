@@ -1,0 +1,88 @@
+{
+ "flux": "finite-volume face products h*u, h*v, u*u, u*v, v*u, v*v on a periodic grid",
+ "reference_trajectory": "manufactured dyadic states; the source at each step is the float64 residual of this flux",
+ "grid_n": 8,
+ "nx": 8,
+ "ny": 8,
+ "periodic": true,
+ "steps": 256,
+ "dt": 0.0078125,
+ "dx": 1.0,
+ "reference_h": 1000.0,
+ "amplitude": 0.03125,
+ "scale_steps": 4096,
+ "method": "euler",
+ "reference_inside_flux": true,
+ "perturbation_flux_matches_full_rms": 0.0,
+ "reference_omitted_tendency_rms": 11.048543456039805,
+ "one_step_float64_rms": 0.0,
+ "variants": {
+  "f64": {
+   "storage_error_rms": 0.0,
+   "storage_error_max": 0.0,
+   "storage_error_rms_by_field": {
+    "h": 0.0,
+    "u": 0.0,
+    "v": 0.0
+   },
+   "lost_share": 0.0,
+   "description": "all float64 (reference)"
+  },
+  "f32": {
+   "storage_error_rms": 0.0004567452864714284,
+   "storage_error_max": 0.001708984375,
+   "storage_error_rms_by_field": {
+    "h": 0.0007911060422861158,
+    "u": 0.0,
+    "v": 0.0
+   },
+   "lost_share": 0.30434782608695654,
+   "description": "all float32"
+  },
+  "f32-state-f64-step": {
+   "storage_error_rms": 0.0004567452864714284,
+   "storage_error_max": 0.001708984375,
+   "storage_error_rms_by_field": {
+    "h": 0.0007911060422861158,
+    "u": 0.0,
+    "v": 0.0
+   },
+   "lost_share": 0.30434782608695654,
+   "description": "float32 state; tendencies, stages and update in float64"
+  },
+  "f64-state-f32-tend": {
+   "storage_error_rms": 1.1170695702489045e-07,
+   "storage_error_max": 4.3213367462158203e-07,
+   "storage_error_rms_by_field": {
+    "h": 1.9348212478567495e-07,
+    "u": 8.11488333726762e-12,
+    "v": 8.11488333726762e-12
+   },
+   "lost_share": 0.0,
+   "description": "float64 state; tendencies and stages in float32"
+  },
+  "f32-kahan": {
+   "storage_error_rms": 0.0,
+   "storage_error_max": 0.0,
+   "storage_error_rms_by_field": {
+    "h": 0.0,
+    "u": 0.0,
+    "v": 0.0
+   },
+   "lost_share": null,
+   "description": "float32 state, compensated (Kahan) update in float32"
+  },
+  "f32-perturbation": {
+   "storage_error_rms": 1.117069568283902e-07,
+   "storage_error_max": 4.3213367462158203e-07,
+   "storage_error_rms_by_field": {
+    "h": 1.9348212478567495e-07,
+    "u": 0.0,
+    "v": 0.0
+   },
+   "lost_share": 0.0,
+   "description": "float32 perturbation from a constant reference state"
+  }
+ },
+ "numpy": "2.5.5"
+}

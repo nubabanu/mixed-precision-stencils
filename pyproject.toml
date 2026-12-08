@@ -72,7 +72,7 @@ containers = ["mpstencils"]
 layers = [
     "run",
     "verify | portability",
-    "advection | diffusion | shallow_water | stats",
+    "advection | diffusion | shallow_water | nonlinear | stats",
     "reference",
     "engine",
 ]
@@ -84,5 +84,6 @@ modules = [
     "mpstencils.advection",
     "mpstencils.diffusion",
     "mpstencils.shallow_water",
+    "mpstencils.nonlinear",
     "mpstencils.stats",
 ]
