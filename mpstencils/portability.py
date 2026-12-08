@@ -66,7 +66,7 @@ def _diffusion_step(scalar: Any):
         fw = q - q(J - 1)
         fn = q(I + 1) - q  # y: across the north face
         fs = q - q(I - 1)
-        return q + dt * (c * ((fe - fw) + (fn - fs)))  # type: ignore[no-any-return]
+        return q + dt * (c * ((fe - fw) + (fn - fs)))
 
     return step
 
